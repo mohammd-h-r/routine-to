@@ -1,9 +1,10 @@
+if(!crypto.randomUUID)crypto.randomUUID=()=>([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 const $=s=>document.querySelector(s);
 const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const at=(s,n=0)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return d};
 const today=()=>iso(new Date());
-const fa=(s,o={dateStyle:'full'})=>at(s).toLocaleDateString('fa-IR-u-ca-persian',o);
-const num=n=>n.toLocaleString('fa-IR');
+const FMT={},fa=(s,o={dateStyle:'full'})=>{const k=JSON.stringify(o);return(FMT[k]=FMT[k]||new Intl.DateTimeFormat('fa-IR-u-ca-persian',o)).format(at(s))};
+const NF=new Intl.NumberFormat('fa-IR'),num=n=>NF.format(n);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const norm=s=>s.replace(/ي/g,'ی').replace(/ك/g,'ک');
 const latin=s=>s.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[,٬\s]/g,'');
@@ -102,9 +103,9 @@ document.addEventListener('click',async e=>{
  else if(act==='prev')day=iso(at(day,-1));
  else if(act==='next')day=iso(at(day,1));
  else if(act==='today')day=today();
- else if(act==='move'){db.tasks.forEach(t=>{if(!t.repeat&&t.date<today()&&!t.done.length)t.date=today()});day=today()}
+ else if(act==='move'){db.tasks.forEach(t=>{if(!t.repeat&&!t.projectId&&t.date<today()&&!t.done.length)t.date=today()});day=today()}
  else if(act==='export'){if(await api.export(db))alert('پشتیبان ذخیره شد.');return}
- else if(act==='import'){const n=await api.import();if(n===false)return alert('این فایل پشتیبان معتبر نیست.');if(!n||!confirm('اطلاعات فعلی جایگزین شود؟'))return;await api.restoreFiles(n.__files||{});delete n.__files;urls.clear();db=fix(n)}
+ else if(act==='import'){const n=await api.import();if(n===false)return alert('این فایل پشتیبان معتبر نیست.');if(!n||!confirm('اطلاعات فعلی جایگزین شود؟'))return;await api.restoreFiles(n.__files||{});delete n.__files;urls.clear();db=fix(n);db.settings.onboarded=true}
  save();render();
 });
 document.addEventListener('submit',e=>{
@@ -179,9 +180,9 @@ function projectsView(){
   body=`<p>${btn('cm','-1','ماه قبل')} <b>${fa(first,{year:'numeric',month:'long'})}</b> ${btn('cm','1','ماه بعد')} ${btn('cm','0','این ماه')}</p><div class="cal">${'ش ی د س چ پ ج'.split(' ').map(x=>`<b class="wd">${x}</b>`).join('')}${'<i></i>'.repeat((at(first).getDay()+1)%7)}${days.map(d=>{const ts=l.filter(t=>t.date===d);return `<div class="cd ${d===today()?'tod':''}"><span>${num(jd(at(d)))}</span>${ts.slice(0,3).map(t=>`<small class="ct ${t.status}">${esc(t.title)}</small>`).join('')}${ts.length>3?`<small>+${num(ts.length-3)}</small>`:''}</div>`}).join('')}</div>`}
  return `<p>${btn('backp','','→ همه‌ی پروژه‌ها')}</p>`+
  card(esc(p.title),`${p.cover?`<img class="cover" data-img="${p.cover}" alt="">`:''}<label class="btn">${p.cover?'تغییر کاور':'افزودن کاور'}<input type="file" accept="image/*" hidden data-cover="${p.id}"></label> ${p.cover?btn('rmcover',p.id,'برداشتن کاور'):''} ${btn('del-projects',p.id,'حذف پروژه')}`)+
- card('دسته‌بندی‌ها',`<p>${btn('pcat','','همه').replace('<button','<button class="'+(pc?'':'main')+'"')} ${p.cats.map(c=>btn('pcat',c.id,esc(c.name)).replace('<button','<button class="'+(pc===c.id?'main':'')+'"')+btn('delcat',c.id,'✕')).join(' ')}</p><form data-f="cat"><input name="name" placeholder="دسته‌ی جدید (مثلاً طراحی)" required><button>افزودن دسته</button></form>`)+
+ `<p>${[['board','برد ستونی'],['list','فهرست'],['cal','تقویم']].map(([k,t])=>btn('pv',k,t).replace('<button','<button class="'+(pv===k?'main':'')+'"')).join(' ')}</p>`+wide(pc?esc(cn(pc)):'همه‌ی کارها',body)+
  card('کار تازه برای پروژه',`<form data-f="ptask"><input name="title" placeholder="عنوان کار" required><select name="cat" aria-label="دسته"><option value="">بدون دسته</option>${p.cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><select name="priority" aria-label="اولویت">${opts(PRO)}</select>${dates(today(),-30)}<button class="main">افزودن</button></form>`)+
- `<p>${[['board','برد ستونی'],['list','فهرست'],['cal','تقویم']].map(([k,t])=>btn('pv',k,t).replace('<button','<button class="'+(pv===k?'main':'')+'"')).join(' ')}</p>`+wide(pc?esc(cn(pc)):'همه‌ی کارها',body);
+ card('دسته‌بندی‌ها',`<p>${btn('pcat','','همه').replace('<button','<button class="'+(pc?'':'main')+'"')} ${p.cats.map(c=>btn('pcat',c.id,esc(c.name)).replace('<button','<button class="'+(pc===c.id?'main':'')+'"')+btn('delcat',c.id,'✕')).join(' ')}</p><form data-f="cat"><input name="name" placeholder="دسته‌ی جدید (مثلاً طراحی)" required><button>افزودن دسته</button></form>`);
 }
 document.addEventListener('change',async e=>{const i=e.target,p=i.dataset.cover&&db.projects.find(x=>x.id===i.dataset.cover);if(!p||!i.files[0])return;
  try{const f=await api.addFile(i.files[0]);if(p.cover){api.delFile(p.cover);urls.delete(p.cover)}p.cover=f.id}catch{alert('عکس اضافه نشد. حداکثر حجم ۱۵ مگابایت است.')}

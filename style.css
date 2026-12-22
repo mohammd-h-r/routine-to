@@ -70,3 +70,6 @@ textarea{font:inherit;font-size:16px;border-radius:14px;border:1px solid var(--l
 #lerr{color:#b91c1c;min-height:1.5em}:root[data-theme=dark] #lerr{color:#f87171}
 .cd.per{background:#fbcfe8;color:#17203a}.cd.pred{outline:2px dashed #db2777}.ld{display:block;width:8px;height:8px;border-radius:50%;background:#7c3aed}
 fieldset{border:1px solid var(--line);border-radius:14px;width:100%}.chk{display:inline-block;margin:4px 8px}
+@media(pointer:coarse){.row button,.bc button,.task form button{min-height:44px}.row button,.bc button{min-width:44px}.sw{width:40px;height:40px;min-height:40px}.dot{width:44px;height:44px;min-height:44px}}
+main>h1,main>.masonry{max-width:1360px;margin-inline:auto}
+@media(max-height:500px){h1{font-size:20px;margin-bottom:8px}main{padding-top:10px}nav{padding-block:4px}nav button{padding:4px 14px;min-height:36px}}
