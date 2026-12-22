@@ -9,8 +9,8 @@ const norm=s=>s.replace(/ي/g,'ی').replace(/ك/g,'ک');
 const latin=s=>s.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[,٬\s]/g,'');
 const PR={urgent:'فوری',important:'مهم',normal:'عادی'},RANK={urgent:0,important:1,normal:2};
 const PRESETS=['مطالعه ۳۰ دقیقه','مرور درس‌ها','حل تمرین','یادگیری زبان','مطالعه کتاب','پیاده‌روی','تمرین قدرتی','دویدن','کشش و نرمش','یوگا','نوشیدن ۸ لیوان آب','خواب کافی','مصرف دارو یا مکمل','مراقبت از پوست','تمیزکاری خانه','خرید خانه','آشپزی','شستن لباس','بررسی ایمیل','برنامه‌ریزی فردا','جلسه','تماس مهم','پرداخت قبوض','مرور مالی هفته'];
-let fm=0,cp=null,pv='board',pc='',cm=0;
-let db={tasks:[],reminders:[],money:[],projects:[],notes:[],habits:[],sessions:[],pet:{name:'پیک'},settings:{theme:'auto',accent:'#2563eb'}},page='امروز',day=today(),shown=today(),flt={q:'',p:'',s:'',all:false};
+let locked=false,pm=0,pd=today(),fm=0,cp=null,pv='board',pc='',cm=0;
+let db={tasks:[],reminders:[],money:[],projects:[],period:{cycles:[],days:{}},notes:[],habits:[],sessions:[],pet:{name:'پیک'},settings:{theme:'auto',accent:'#2563eb'}},page='امروز',day=today(),shown=today(),flt={q:'',p:'',s:'',all:false};
 const save=()=>api.save(db).catch(()=>alert('ذخیره انجام نشد. از فضای دیسک مطمئن شوید.'));
 const occurs=(t,d)=>t.date===d||(d>t.date&&(t.repeat==='daily'||(t.repeat==='weekly'&&at(d).getDay()===at(t.date).getDay())));
 const tasks=d=>db.tasks.filter(t=>occurs(t,d)).sort((a,b)=>(RANK[a.priority]-RANK[b.priority])||(a.time||'99').localeCompare(b.time||'99'));
@@ -43,18 +43,19 @@ const views={
 'پروژه‌ها':()=>projectsView(),
 'تمرکز':()=>focusView(),
 'عادت‌ها':()=>habitsView(),
+'عادت ماهیانه':()=>periodView(),
 'یادآورها':()=>card('یادآور جدید',`<form data-f="reminders"><input name="title" placeholder="چه چیزی یادآوری شود؟" required>${dates(today(),0)}<input type="time" name="time" required aria-label="ساعت"><button class="main">افزودن یادآور</button></form>`)+card('یادآورها',remRows()),
 'دخل و خرج':()=>financeView(),
 'یادداشت‌های من':()=>notesView(),
-'تنظیمات':()=>card('ظاهر',`<p>حالت نمایش</p><p>${[['auto','خودکار'],['light','روشن'],['dark','تاریک']].map(([k,l])=>`<button data-act="theme" data-id="${k}" class="${db.settings.theme===k?'main':''}">${l}</button>`).join(' ')}</p><p>رنگ اصلی</p><p>${['#2563eb','#7c3aed','#db2777','#ea580c','#059669','#0891b2'].map(c=>`<button data-act="accent" data-id="${c}" aria-label="${c}" style="background:${c};width:44px;border:${db.settings.accent===c?'3px solid var(--text)':'0'}"></button>`).join(' ')}</p>`),
+'تنظیمات':()=>card('ظاهر',`<p>حالت نمایش</p><p>${[['auto','خودکار'],['light','روشن'],['dark','تاریک']].map(([k,l])=>`<button data-act="theme" data-id="${k}" class="${db.settings.theme===k?'main':''}">${l}</button>`).join(' ')}</p><p>رنگ اصلی</p><p>${['#2563eb','#7c3aed','#db2777','#ea580c','#059669','#0891b2'].map(c=>`<button data-act="accent" data-id="${c}" aria-label="${c}" style="background:${c};width:44px;border:${db.settings.accent===c?'3px solid var(--text)':'0'}"></button>`).join(' ')}</p>`)+settingsExtra(),
 'پشتیبان‌گیری':()=>card('پشتیبان‌گیری و بازیابی',`<p>فایل پشتیبان را جایی بیرون از این دستگاه هم نگه دارید. بازیابی، اطلاعات فعلی را جایگزین می‌کند.</p><p>${btn('export','','ذخیره‌ی پشتیبان')} ${btn('import','','بازیابی از فایل')}</p>`)};
-function render(){
- $('nav').innerHTML='<h2>روتین تو</h2>'+Object.keys(views).map(p=>`<button data-page="${p}" class="${p===page?'on':''}">${p}</button>`).join('');
- applyTheme();setTimeout(()=>$('nav .on')?.scrollIntoView({inline:'center',block:'nearest'}));
+function render(){if(locked)return;if(page==='عادت ماهیانه'&&!db.settings.period)page='امروز';
+ $('nav').innerHTML='<h2>روتین تو</h2>'+Object.keys(views).filter(p=>p!=='عادت ماهیانه'||db.settings.period).map(p=>`<button data-page="${p}" class="${p===page?'on':''}">${p}</button>`).join('');
+ applyTheme();if(!db.settings.onboarded){$('nav').innerHTML='<h2>روتین تو</h2>';$('main').innerHTML=welcome();return}setTimeout(()=>$('nav .on')?.scrollIntoView({inline:'center',block:'nearest'}));
  $('main').innerHTML=`<h1>${page}</h1><div class="masonry">`+views[page]()+'</div>';hydrate();
 }
 function addTask(v,date){
- db.tasks.push({id:crypto.randomUUID(),title:v.title,time:v.time||'',repeat:v.repeat||'',priority:v.priority||'normal',date,done:[],subs:[],projectId:v.projectId||'',cat:v.cat||'',status:'todo'});
+ db.tasks.push({id:crypto.randomUUID(),title:v.title,time:v.time||'',repeat:v.repeat||'',priority:v.priority||'normal',date,done:[],subs:[],projectId:v.projectId||'',cat:v.cat||'',status:'todo',files:[],logs:[],cover:'',fin:{}});
  if(v.remind){const w=date+'T'+v.time;if(v.time&&new Date(w)>new Date())db.reminders.push({id:crypto.randomUUID(),title:v.title,when:w,fired:false});else alert('کار ثبت شد، اما برای یادآوری باید ساعتِ آینده وارد کنید.')}
 }
 document.addEventListener('click',async e=>{
@@ -75,10 +76,17 @@ document.addEventListener('click',async e=>{
  else if(act==='mv'){const[ti,s]=id.split('|'),t=db.tasks.find(x=>x.id===ti);t.status=s;t.done=s==='done'?[t.date]:[];t.fin=t.fin||{};if(s==='done')t.fin[t.date]=new Date().toISOString();else delete t.fin[t.date]}
  else if(act==='pdone'){const t=db.tasks.find(x=>x.id===id);t.status=t.status==='done'?'todo':'done';t.done=t.status==='done'?[t.date]:[];t.fin=t.fin||{};if(t.status==='done')t.fin[t.date]=new Date().toISOString();else delete t.fin[t.date]}
  else if(act==='rmcover'){const p=db.projects.find(x=>x.id===id);api.delFile(p.cover);urls.delete(p.cover);p.cover=''}
+ else if(act==='period')db.settings.period=!db.settings.period
+ else if(act==='pstart'){if(db.period.cycles.some(c=>!c.end))return alert('یک دوره‌ی بازِ بدون پایان دارید. ابتدا پایانش را ثبت کنید.');db.period.cycles.push({id:crypto.randomUUID(),start:today(),end:''})}
+ else if(act==='pend'){const o=db.period.cycles.filter(c=>!c.end).sort((x,y)=>x.start.localeCompare(y.start)).pop();if(!o)return alert('دوره‌ی بازی برای پایان دادن نیست.');o.end=today()<o.start?o.start:today()}
+ else if(act==='delcycle')db.period.cycles=db.period.cycles.filter(c=>c.id!==id)
+ else if(act==='delperiod'){if(!confirm('همه‌ی اطلاعات عادت ماهیانه حذف شود؟'))return;db.period={cycles:[],days:{}}}
+ else if(act==='pm')pm=id==='0'?0:pm+Number(id)
+ else if(act==='forgot'){if(confirm('همه‌ی اطلاعات این برنامه روی این دستگاه پاک و قفل برداشته می‌شود. ادامه می‌دهید؟')&&confirm('مطمئنید؟ بدون فایل پشتیبان قابل بازگشت نیست.'))api.wipe();return}
  else if(act==='fm')fm=id==='0'?0:fm+Number(id);
  else if(act==='pin'){const n=db.notes.find(x=>x.id===id);n.pin=!n.pin}
  else if(act==='ncolor'){const[ni,c]=id.split('|'),n=db.notes.find(x=>x.id===ni);n.color=c}
- else if(act==='ptoggle'){if(!pomo.run){pomo.run=true;pomo.end=Date.now()+rem()*1000}else{pomo.left=rem();pomo.run=false}}
+ else if(act==='ptoggle'){if(!pomo.run){const s=rem();pomo.end=Date.now()+s*1000;pomo.run=true}else{pomo.left=rem();pomo.run=false}}
  else if(act==='prst'){pomo.run=false;pomo.left=0}
  else if(act==='pskip'){pomo.mode=pomo.mode==='focus'?'break':'focus';pomo.run=false;pomo.left=0}
  else if(act==='hab'){const h=db.habits.find(x=>x.id===id);h.days=h.days.includes(d)?h.days.filter(x=>x!==d):[...h.days,d]}
@@ -111,6 +119,10 @@ document.addEventListener('submit',e=>{
  if(k==='habit')db.habits.push({id,title:v.title,days:[]});
  if(k==='pet')db.pet.name=v.name;
  if(k==='note'){if(!(v.title.trim()||v.body.trim()))return alert('عنوان یا متن را بنویسید.');const t=new Date().toISOString();db.notes.push({id,title:v.title,body:v.body,color:'',pin:false,created:t,updated:t})}
+ if(k==='welcome'){db.settings.period=!!v.period;db.settings.onboarded=true}
+ if(k==='pcycle'){if(v.end&&v.end<v.start)return alert('پایان نمی‌تواند قبل از شروع باشد.');db.period.cycles.push({id,start:v.start,end:v.end})}
+ if(k==='pday'){const sym=new FormData(f).getAll('sym'),x={pain:v.pain,mood:v.mood,flow:v.flow,sym,note:v.note.trim()};pd=v.date;
+  if(x.pain==='0'&&!x.mood&&!x.flow&&!sym.length&&!x.note)delete db.period.days[v.date];else db.period.days[v.date]=x;toast('ثبت شد')}
  if(k==='reminders'){const when=v.date+'T'+v.time;if(new Date(when)<=new Date())return alert('زمان یادآور باید در آینده باشد.');db.reminders.push({id,title:v.title,when,fired:false})}
  if(k==='money'){const amount=Number(latin(v.amount));if(!(amount>0))return alert('مبلغ را به صورت عدد وارد کنید.');{const[kind,cat]=v.cat.split(':');db.money.push({id,title:v.title.trim()||cat,kind,cat,date:v.date,amount})}}
  save();render();
@@ -120,13 +132,13 @@ document.addEventListener('input',e=>{const t=e.target;
  else if(t.dataset.flt){flt[t.dataset.flt]=t.type==='checkbox'?t.checked:t.value;$('#list').innerHTML=taskRows(day,true);hydrate()}});
 setInterval(()=>{
  let hit=false;
- db.reminders.forEach(r=>{if(!r.fired&&new Date(r.when)<=new Date()){r.fired=hit=true;api.alert(r.title)}});
+ db.reminders.forEach(r=>{if(!r.fired&&new Date(r.when)<=new Date()){r.fired=hit=true;api.alert(locked?'یک یادآور دارید':r.title)}});
  const newDay=shown!==today();if(newDay)shown=day=today();
  if(hit)save();
  if((hit||newDay)&&!$('main :is(input,textarea):focus')&&(page==='امروز'||newDay))render();
 },5000);
-api.load().then(d=>{if(d)db=fix(d);render()});
-function fix(d){d.notes=d.notes||[];d.projects=d.projects||[];d.habits=d.habits||[];d.sessions=d.sessions||[];d.pet=d.pet||{name:'پیک'};d.settings={theme:'auto',accent:'#2563eb',...(d.settings||{})};d.tasks.forEach(t=>{t.priority=t.priority||(t.high?'important':'normal');t.subs=t.subs||[];t.files=t.files||[];t.logs=t.logs||[];t.cover=t.cover||'';t.projectId=t.projectId||'';t.cat=t.cat||'';t.status=t.status||(t.done.length?'done':'todo');t.fin=t.fin||{}});return d}
+api.load().then(d=>{if(d)db=fix(d);if(lockCfg())showLock();else render()});
+function fix(d){d.period=d.period||{cycles:[],days:{}};d.notes=d.notes||[];d.projects=d.projects||[];d.habits=d.habits||[];d.sessions=d.sessions||[];d.pet=d.pet||{name:'پیک'};d.settings={theme:'auto',accent:'#2563eb',...(d.settings||{})};d.tasks.forEach(t=>{t.priority=t.priority||(t.high?'important':'normal');t.subs=t.subs||[];t.files=t.files||[];t.logs=t.logs||[];t.cover=t.cover||'';t.projectId=t.projectId||'';t.cat=t.cat||'';t.status=t.status||(t.done.length?'done':'todo');t.fin=t.fin||{}});return d}
 function applyTheme(){const s=db.settings,r=document.documentElement;r.dataset.theme=s.theme;r.style.setProperty('--accent',s.accent);r.style.setProperty('--a2',mix(s.accent,'#a855f7',.55));document.querySelector('meta[name=theme-color]')?.setAttribute('content',s.accent)}
 function mix(h,t,p){const c=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)),u=c(h),v=c(t);return '#'+u.map((n,i)=>Math.round(n*p+v[i]*(1-p)).toString(16).padStart(2,'0')).join('')}
 
@@ -234,3 +246,53 @@ function notesView(){
  l.map(n=>`<section class="card note" data-text="${esc(norm(n.title+' '+n.body))}" ${n.color?`style="background:${n.color};color:#17203a"`:''}><input data-note="title" data-id="${n.id}" value="${esc(n.title)}" placeholder="عنوان" aria-label="عنوان"><textarea data-note="body" data-id="${n.id}" rows="5" aria-label="متن">${esc(n.body)}</textarea><small>${new Date(n.updated).toLocaleDateString('fa-IR-u-ca-persian',{dateStyle:'medium'})}</small><div class="nb">${btn('pin',n.id,n.pin?'برداشتن سنجاق':'📌 سنجاق')}${NC.map(c=>`<button class="sw" data-act="ncolor" data-id="${n.id}|${c}" aria-label="رنگ یادداشت" style="background:${c||'#fff'}"></button>`).join('')}${btn('del-notes',n.id,'حذف')}</div></section>`).join('')}
 document.addEventListener('change',e=>{const t=e.target,n=t.dataset.note&&db.notes.find(x=>x.id===t.dataset.id);if(!n)return;n[t.dataset.note]=t.value;n.updated=new Date().toISOString();save()});
 document.addEventListener('input',e=>{if(e.target.id==='nq'){const q=norm(e.target.value.trim());document.querySelectorAll('.note').forEach(c=>c.hidden=!c.dataset.text.includes(q))}});
+
+const LK='routine-to-lock';
+const lockCfg=()=>{try{return JSON.parse(localStorage.getItem(LK))}catch{return null}};
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+async function hashPin(pin,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
+ return b64(await crypto.subtle.deriveBits({name:'PBKDF2',salt:Uint8Array.from(atob(salt),c=>c.charCodeAt(0)),iterations:150000,hash:'SHA-256'},k,256))}
+async function setPin(pin,auto){const salt=b64(crypto.getRandomValues(new Uint8Array(16)));localStorage.setItem(LK,JSON.stringify({salt,hash:await hashPin(pin,salt),auto}))}
+const checkPin=async p=>{const c=lockCfg();return !!c&&await hashPin(p,c.salt)===c.hash};
+let fails=0,until=0,hiddenAt=0;
+function showLock(){locked=true;applyTheme();$('nav').innerHTML='';$('main').innerHTML='';let o=$('#lock');if(!o){o=document.createElement('div');o.id='lock';document.body.append(o)}
+ o.innerHTML=`<form id="lockf"><h1>روتین تو</h1><p>رمز را وارد کنید</p><input name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="رمز"><p id="lerr" role="alert"></p><button class="main">باز کردن</button><p><button type="button" data-act="forgot">رمز را فراموش کرده‌ام</button></p></form>`;o.hidden=false;o.querySelector('input').focus()}
+document.addEventListener('submit',async e=>{const f=e.target,k=f.dataset.f,v=Object.fromEntries(new FormData(f)),g=x=>latin(v[x]||'');
+ if(f.id==='lockf'){const err=$('#lerr');if(Date.now()<until)return err.textContent='کمی صبر کنید و دوباره تلاش کنید.';
+  if(await checkPin(g('pin'))){fails=0;locked=false;$('#lock').hidden=true;render()}
+  else{fails++;f.pin.value='';err.textContent='رمز درست نیست.';if(fails>=5){until=Date.now()+Math.min(300,30*(fails-4))*1000;err.textContent='چند بار اشتباه بود؛ کمی صبر کنید.'}}return}
+ if(!['pinset','pinchg','pinoff'].includes(k))return;
+ const ok=x=>/^\d{4,8}$/.test(g(x))?g('pin')===g('pin2')||(alert('دو رمز یکسان نیست.'),false):(alert('رمز باید ۴ تا ۸ رقم باشد.'),false);
+ try{if(k==='pinset'){if(!ok('pin'))return;await setPin(g('pin'),60);alert('قفل فعال شد. رمز را جایی امن یادداشت کنید؛ بازیابی ندارد.')}
+  else{if(!await checkPin(g('cur')))return alert('رمز فعلی درست نیست.');
+   if(k==='pinoff')localStorage.removeItem(LK);else{if(!ok('pin'))return;await setPin(g('pin'),lockCfg().auto)}}
+  render()}catch{alert('عملیات انجام نشد.')}});
+document.addEventListener('visibilitychange',()=>{const c=lockCfg();if(!c)return;if(document.hidden)hiddenAt=Date.now();else if(!locked&&Date.now()-hiddenAt>=(c.auto??60)*1000)showLock()});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.lockauto!==undefined){const c=lockCfg();c.auto=+t.value;localStorage.setItem(LK,JSON.stringify(c))}
+ if(t.dataset.pd){pd=t.value;render()}});
+const pinIn=(n,l)=>`<input name="${n}" type="password" inputmode="numeric" maxlength="8" placeholder="${l}" aria-label="${l}" required autocomplete="off">`;
+function settingsExtra(){const c=lockCfg();
+ return card('عادت ماهیانه',`<p>${db.settings.period?'فعال است و تب آن بالای صفحه دیده می‌شود.':'غیرفعال است.'}</p><p>${btn('period','',db.settings.period?'غیرفعال کردن':'فعال کردن')}</p>`)+
+ card('قفل برنامه',c?`<p>قفل فعال است.</p><p>قفل خودکار بعد از <select data-lockauto aria-label="قفل خودکار">${opts([[0,'بیرون رفتن'],[60,'۱ دقیقه'],[300,'۵ دقیقه']],c.auto??60)}</select></p><form data-f="pinchg">${pinIn('cur','رمز فعلی')}${pinIn('pin','رمز جدید')}${pinIn('pin2','تکرار رمز جدید')}<button>تغییر رمز</button></form><form data-f="pinoff">${pinIn('cur','رمز فعلی')}<button>برداشتن قفل</button></form>`
+  :`<p>رمز ۴ تا ۸ رقمی بگذارید. اگر فراموش کنید، فقط با پاک کردن همه‌ی اطلاعات برنامه می‌توانید دوباره وارد شوید؛ پس پشتیبان بگیرید.</p><form data-f="pinset">${pinIn('pin','رمز')}${pinIn('pin2','تکرار رمز')}<button class="main">فعال کردن قفل</button></form>`)}
+function welcome(){return '<div class="masonry">'+card('به روتین تو خوش آمدید',`<p>برنامه‌ی رایگان و آفلاین برای کارها، پروژه‌ها، تمرکز، عادت‌ها، مالی و یادداشت. اطلاعات فقط روی همین دستگاه می‌ماند.</p><form data-f="welcome"><label><input type="checkbox" name="period"> ردیاب عادت ماهیانه را فعال کن (اختیاری؛ بعداً از تنظیمات قابل تغییر است)</label><button class="main">شروع</button></form><small>پیشنهاد: در تنظیمات قفل رمزدار بگذارید و گاهی پشتیبان بگیرید.</small>`)+'</div>'}
+const MOODS=[['','—'],['😊','خوب'],['😐','معمولی'],['😢','غمگین'],['😠','عصبی'],['😴','خسته']],FLOW=[['','—'],['1','کم'],['2','متوسط'],['3','زیاد']],PAIN=[['0','بدون درد'],['1','کم'],['2','متوسط'],['3','شدید']];
+const SYMS=['کرامپ شکمی','سردرد','نفخ','کمردرد','خستگی','حساسیت سینه','تهوع','جوش صورت','بی‌خوابی'];
+const dd=(x,y)=>Math.round((at(y)-at(x))/864e5);
+function periodView(){
+ const cs=[...db.period.cycles].sort((x,y)=>x.start.localeCompare(y.start)),td=today(),av=l=>l.length?Math.round(l.reduce((s,x)=>s+x,0)/l.length):0;
+ const diffs=cs.slice(1).map((c,i)=>dd(cs[i].start,c.start)).filter(x=>x>=15&&x<=60).slice(-6),lens=cs.filter(c=>c.end).map(c=>dd(c.start,c.end)+1).filter(x=>x>=1&&x<=14).slice(-6);
+ const cyc=av(diffs)||28,len=av(lens)||5,last=cs[cs.length-1],days=new Set(),pred=new Set(),next=last&&iso(at(last.start,cyc));
+ cs.forEach(c=>{const e=c.end||(td<iso(at(c.start,9))?td:iso(at(c.start,9)));for(let x=c.start;x<=e;x=iso(at(x,1)))days.add(x)});
+ if(next)for(let i=0;i<len;i++)pred.add(iso(at(next,i)));
+ const first=monthStart(pm);let n=1;while(jd(at(first,n))!==1)n++;
+ const cur=db.period.days[pd]||{},pt=p=>PAIN.find(x=>x[0]===p)?.[1]||'';
+ const dt=last?dd(td,next):0;
+ return card('پیش‌بینی',last?`<p>نوبت بعدی (تقریبی): <b>${fa(next,{dateStyle:'full'})}</b><br>${dt>=0?num(dt)+' روز دیگر':num(-dt)+' روز از پیش‌بینی گذشته'}</p><small>میانگین چرخه ${num(cyc)} روز و طول دوره ${num(len)} روز${diffs.length?'':' (پیش‌فرض؛ با ثبت چند دوره دقیق‌تر می‌شود)'}.</small>`:'<p>هنوز دوره‌ای ثبت نشده است.</p>')+
+ card('ثبت دوره',`<p>${btn('pstart','','شروع دوره‌ی امروز')} ${btn('pend','','پایان دوره‌ی امروز')}</p><form data-f="pcycle"><label>شروع ${dates(td,-200).replace('name="date"','name="start"')}</label><label>پایان ${dates('',-200).replace(/<select name="date"[^>]*>/,m=>m.replace('name="date"','name="end"')+'<option value="">هنوز ادامه دارد</option>')}</label><button>ثبت دوره</button></form>`)+
+ card('ثبت هر روز',`<form data-f="pday">${dates(pd,-200).replace('<select','<select data-pd="1"')}<label>درد <select name="pain">${opts(PAIN,cur.pain||'0')}</select></label><label>حال <select name="mood">${MOODS.map(([e,t])=>`<option value="${e}" ${cur.mood===e?'selected':''}>${e} ${t}</option>`).join('')}</select></label><label>جریان <select name="flow">${opts(FLOW,cur.flow||'')}</select></label><fieldset><legend>علایم</legend>${SYMS.map(s=>`<label class="chk"><input type="checkbox" name="sym" value="${s}" ${cur.sym?.includes(s)?'checked':''}> ${s}</label>`).join('')}</fieldset><input name="note" placeholder="یادداشت (اختیاری)" value="${esc(cur.note||'')}"><button class="main">ثبت</button></form>`)+
+ wide('تقویم',`<p>${btn('pm','-1','ماه قبل')} <b>${fa(first,{year:'numeric',month:'long'})}</b> ${btn('pm','1','ماه بعد')} ${btn('pm','0','این ماه')}</p><div class="cal">${'ش ی د س چ پ ج'.split(' ').map(x=>`<b class="wd">${x}</b>`).join('')}${'<i></i>'.repeat((at(first).getDay()+1)%7)}${Array.from({length:n},(_,k)=>iso(at(first,k))).map(x=>`<div class="cd ${days.has(x)?'per':''} ${pred.has(x)?'pred':''} ${x===td?'tod':''}"><span>${num(jd(at(x)))}</span>${db.period.days[x]?'<i class="ld"></i>':''}</div>`).join('')}</div><small>صورتی: روزهای ثبت‌شده · خط‌چین: پیش‌بینی · نقطه: روز دارای ثبت علایم</small>`)+
+ card('ثبت‌های اخیر',Object.entries(db.period.days).sort((x,y)=>y[0].localeCompare(x[0])).slice(0,7).map(([x,v])=>`<div class="row"><span>${fa(x,{dateStyle:'medium'})}<br><small>درد: ${pt(v.pain)} ${v.mood||''} ${(v.sym||[]).join('، ')}${v.note?' · '+esc(v.note):''}</small></span></div>`).join(''))+
+ card('دوره‌ها',[...cs].reverse().map(c=>`<div class="row"><span>${fa(c.start,{dateStyle:'medium'})} تا ${c.end?fa(c.end,{dateStyle:'medium'}):'ادامه دارد'}</span>${btn('delcycle',c.id,'حذف')}</div>`).join(''))+
+ card('حریم خصوصی',`<small>این بخش فقط برای ثبت شخصی است و روی همین دستگاه می‌ماند. پیش‌بینی‌ها تقریبی‌اند و جایگزین مشاوره‌ی پزشکی نیستند. این اطلاعات داخل فایل پشتیبان هم قرار می‌گیرد.</small><p>${btn('delperiod','','حذف همه‌ی اطلاعات عادت ماهیانه')}</p>`)}

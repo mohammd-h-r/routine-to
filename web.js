@@ -31,6 +31,7 @@ window.api={
   const id=crypto.randomUUID();await tx('files','readwrite',s=>s.put(b,id));return{id,name:f.name,type:b.type||f.type,size:b.size}},
  getFile:id=>tx('files','readonly',s=>s.get(id)),
  delFile:id=>tx('files','readwrite',s=>s.delete(id)).catch(()=>{}),
+ wipe:()=>{localStorage.clear();const r=indexedDB.deleteDatabase('routine-to');r.onsuccess=r.onblocked=r.onerror=()=>location.reload()},
  alert:text=>setTimeout(()=>alert('یادآور: '+text))
 };
 function toCalendar(r){
