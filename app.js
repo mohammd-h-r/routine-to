@@ -52,8 +52,8 @@ const views={
 'پشتیبان‌گیری':()=>card('پشتیبان‌گیری و بازیابی',`<p>فایل پشتیبان را جایی بیرون از این دستگاه هم نگه دارید. بازیابی، اطلاعات فعلی را جایگزین می‌کند.</p><p>${btn('export','','ذخیره‌ی پشتیبان')} ${btn('import','','بازیابی از فایل')}</p>`)};
 function render(){if(locked)return;if(page==='عادت ماهیانه'&&!db.settings.period)page='امروز';
  $('nav').innerHTML='<h2>روتین تو</h2>'+Object.keys(views).filter(p=>p!=='عادت ماهیانه'||db.settings.period).map(p=>`<button data-page="${p}" class="${p===page?'on':''}">${p}</button>`).join('');
- applyTheme();if(!db.settings.onboarded){$('nav').innerHTML='<h2>روتین تو</h2>';$('main').innerHTML=welcome();return}setTimeout(()=>$('nav .on')?.scrollIntoView({inline:'center',block:'nearest'}));
- $('main').innerHTML=`<h1>${page}</h1><div class="masonry">`+views[page]()+'</div>';hydrate();
+ applyTheme();if(!db.settings.onboarded){$('nav').innerHTML='<h2>روتین تو</h2>';$('main').innerHTML=welcome();layoutMasonry();return}setTimeout(()=>$('nav .on')?.scrollIntoView({inline:'center',block:'nearest'}));
+ $('main').innerHTML=`<h1>${page}</h1><div class="masonry">`+views[page]()+'</div>';layoutMasonry();hydrate();
 }
 function addTask(v,date){
  db.tasks.push({id:crypto.randomUUID(),title:v.title,time:v.time||'',repeat:v.repeat||'',priority:v.priority||'normal',date,done:[],subs:[],projectId:v.projectId||'',cat:v.cat||'',status:'todo',files:[],logs:[],cover:'',fin:{}});
@@ -297,3 +297,15 @@ function periodView(){
  card('ثبت‌های اخیر',Object.entries(db.period.days).sort((x,y)=>y[0].localeCompare(x[0])).slice(0,7).map(([x,v])=>`<div class="row"><span>${fa(x,{dateStyle:'medium'})}<br><small>درد: ${pt(v.pain)} ${v.mood||''} ${(v.sym||[]).join('، ')}${v.note?' · '+esc(v.note):''}</small></span></div>`).join(''))+
  card('دوره‌ها',[...cs].reverse().map(c=>`<div class="row"><span>${fa(c.start,{dateStyle:'medium'})} تا ${c.end?fa(c.end,{dateStyle:'medium'}):'ادامه دارد'}</span>${btn('delcycle',c.id,'حذف')}</div>`).join(''))+
  card('حریم خصوصی',`<small>این بخش فقط برای ثبت شخصی است و روی همین دستگاه می‌ماند. پیش‌بینی‌ها تقریبی‌اند و جایگزین مشاوره‌ی پزشکی نیستند. این اطلاعات داخل فایل پشتیبان هم قرار می‌گیرد.</small><p>${btn('delperiod','','حذف همه‌ی اطلاعات عادت ماهیانه')}</p>`)}
+
+function layoutMasonry(){
+ const m=$('.masonry');if(!m)return;
+ const items=m._items||(m._items=[...m.children]),n=Math.max(1,Math.floor((m.clientWidth+20)/320));
+ m._n=n;while(m.firstChild)m.removeChild(m.firstChild);
+ let group=[];
+ const flush=()=>{if(!group.length)return;const g=document.createElement('div');g.className='mgroup';
+  const cols=Array.from({length:n},()=>{const c=document.createElement('div');c.className='mcol';g.append(c);return c});m.append(g);
+  group.forEach(e=>{c=cols.reduce((x,y)=>y.offsetHeight<x.offsetHeight?y:x);c.append(e)});group=[]};
+ let c;
+ items.forEach(e=>{if(e.matches('.grid,p,.wide')){flush();m.append(e)}else group.push(e)});flush()}
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{const m=$('.masonry');if(m&&Math.max(1,Math.floor((m.clientWidth+20)/320))!==m._n)layoutMasonry()},150)});

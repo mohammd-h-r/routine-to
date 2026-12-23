@@ -11,8 +11,6 @@ nav button.on{background:linear-gradient(90deg,var(--accent),var(--a2));color:#f
 main{flex:1;overflow:auto;padding:26px 24px}h1{margin:0 0 18px}h2{margin:0 0 10px;font-size:17px}
 button,input,select{font:inherit;border-radius:14px;border:1px solid var(--line);padding:8px 14px;background:var(--input);color:inherit}button{cursor:pointer;min-height:44px}
 .main{border:0;color:#fff;background:linear-gradient(90deg,var(--accent),var(--a2));box-shadow:0 8px 20px var(--shadow)}
-.masonry{columns:300px;column-gap:20px}
-.masonry>*{break-inside:avoid;display:block}.masonry>.grid,.masonry>p{column-span:all}
 .card{background:var(--card);border-radius:26px;padding:22px;margin:0 0 20px;box-shadow:0 12px 32px var(--shadow);animation:up .5s ease-out both}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:18px;margin-bottom:20px}.grid .card{margin:0}
 .stat{animation:pop .45s cubic-bezier(.3,1.5,.5,1) both;color:#17203a;background:linear-gradient(135deg,#d6f8e8,#a5e8f0)}
@@ -41,7 +39,6 @@ nav h2{display:none}nav button{flex:0 0 auto;font-size:13px;padding:6px 14px}
 details{margin-top:8px}summary{cursor:pointer;min-height:36px;color:var(--accent);font-weight:700}details form{margin:8px 0}
 .files{display:flex;flex-wrap:wrap;gap:10px}.files .row{width:100%}figure{margin:0;width:140px}figure img{width:100%;height:100px;object-fit:cover;border-radius:14px;background:var(--line)}figure button{min-height:34px;padding:2px 8px;font-size:13px;margin:2px 0}
 .btn{display:inline-block;padding:10px 16px;border-radius:14px;border:1px solid var(--line);background:var(--input);cursor:pointer}
-.masonry>.wide{column-span:all}
 .board{display:grid;grid-template-columns:repeat(3,minmax(230px,1fr));gap:14px;overflow-x:auto}
 .col{background:var(--bg);border-radius:18px;padding:12px;min-height:120px}.col h3,h3{margin:8px 0;font-size:15px}
 .bc{background:var(--card);border-radius:14px;padding:10px;margin-bottom:8px;box-shadow:0 4px 12px var(--shadow);overflow-wrap:anywhere}
@@ -73,3 +70,7 @@ fieldset{border:1px solid var(--line);border-radius:14px;width:100%}.chk{display
 @media(pointer:coarse){.row button,.bc button,.task form button{min-height:44px}.row button,.bc button{min-width:44px}.sw{width:40px;height:40px;min-height:40px}.dot{width:44px;height:44px;min-height:44px}}
 main>h1,main>.masonry{max-width:1360px;margin-inline:auto}
 @media(max-height:500px){h1{font-size:20px;margin-bottom:8px}main{padding-top:10px}nav{padding-block:4px}nav button{padding:4px 14px;min-height:36px}}
+
+.mgroup{display:flex;gap:20px;align-items:flex-start}
+.mcol{flex:1 1 0;min-width:0}
+.stat:nth-child(1){color:#fff!important}
